@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>LifeRPG Tracker</title>
+    
+    <meta name="theme-color" content="#bb86fc">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg: #f5f5f5;
+            --card: #ffffff;
+            --text: #121212;
+            --accent: #6200ee;
+            --secondary: #03dac6;
+            --border: #e0e0e0;
+            --shadow: 0 4px 12px rgba(0,0,0,0.1);
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        [data-theme="dark"] {
+            --bg: #121212;
+            --card: #1e1e1e;
+            --text: #e0e0e0;
+            --accent: #bb86fc;
+            --secondary: #03dac6;
+            --border: #333333;
+            --shadow: 0 4px 20px rgba(0,0,0,0.4);
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            margin: 0;
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            transition: background-color 0.3s;
+            overflow-x: hidden;
+        }
+
+        /* --- Layout --- */
+        .app-container { display: flex; flex-direction: column; min-height: 100vh; }
+        
+        header {
+            padding: 1rem;
+            display: flex;
+            align-items: center;
+            background: var(--card);
+            box-shadow: var(--shadow);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .menu-btn {
+            background: none; border: none; font-size: 1.5rem; color: var(--text); cursor: pointer; padding: 5px;
+        }
+
+        .title { flex-grow: 1; text-align: center; font-weight: 800; font-size: 1.2rem; letter-spacing: 1px; }
+
+        /* --- Sidebar --- */
+        .sidebar {
+            position: fixed;
+            left: -100%;
+            top: 0;
+            width: 300px;
+            height: 100%;
+            background: var(--card);
+            z-index: 200;
+            transition: var(--transition);
+            box-shadow: 10px 0 30px rgba(0,0,0,0.2);
+            backdrop-filter: blur(10px);
+            padding: 2rem 1.5rem;
+        }
+        .sidebar.active { left: 0; }
+        .overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); z-index: 150; display: none;
+        }
+        .overlay.active { display: block; }
+
+        /* --- Stats in Sidebar --- */
+        .profile { text-align: center; margin-bottom: 2rem; }
+        .avatar { width: 80px; height: 80px; border-radius: 50%; background: var(--accent); margin: 0 auto 10px; display: flex; align-items: center; justify-content: center; font-size: 2rem; color: #fff; }
+        .stats-box { background: var(--bg); padding: 1rem; border-radius: 12px; margin-bottom: 1rem; }
+
+        /* --- RPG Bars --- */
+        .rpg-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            padding: 1rem;
+        }
+        .stat-card {
+            background: var(--card);
+            padding: 10px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            text-align: center;
+        }
+        .bar-container {
+            width: 100%; height: 6px; background: var(--border); border-radius: 3px; margin-top: 8px; overflow: hidden;
+        }
+        .bar-fill {
+            height: 100%; background: var(--accent); width: 0%; transition: width 0.5s ease-out;
+        }
+
+        /* --- Tasks --- */
+        .main-content { padding: 1rem; max-width: 600px; margin: 0 auto; width: 100%; }
+        .add-task {
+            display: flex; gap: 8px; margin-bottom: 2rem;
+        }
+        input, select, .btn {
+            padding: 12px; border-radius: 10px; border: 1px solid var(--border);
+            background: var(--card); color: var(--text); font-family: inherit;
+        }
+        input { flex-grow: 1; outline: none; }
+        input:focus { border-color: var(--accent); }
+        .btn { cursor: pointer; border: none; background: var(--accent); color: #fff; font-weight: 600; }
+        .btn:active { transform: scale(0.95); }
+        .btn-ghost { background: var(--border); color: var(--text); }
+
+        .task-item {
+            background: var(--card);
+            padding: 1rem;
+            border-radius: 15px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            box-shadow: var(--shadow);
+            animation: slideIn 0.3s ease-out;
+        }
+        .task-item.removing {
+            animation: slideOut 0.5s forwards;
+        }
+        .tag-pill {
+            font-size: 0.7rem; padding: 2px 8px; border-radius: 20px;
+            background: var(--accent); color: #fff; opacity: 0.8;
+        }
+
+        /* --- Notifications --- */
+        .float-note {
+            position: fixed; bottom: 20%; left: 50%; transform: translateX(-50%);
+            background: var(--secondary); color: #000; padding: 10px 20px;
+            border-radius: 30px; font-weight: bold; z-index: 1000;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+            animation: floatUp 2s forwards; pointer-events: none;
+        }
+
+        /* --- Animations --- */
+        @keyframes slideIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes slideOut { to { opacity: 0; transform: translateX(100px); } }
+        @keyframes floatUp { 
+            0% { opacity: 0; transform: translate(-50%, 0); }
+            20% { opacity: 1; transform: translate(-50%, -20px); }
+            80% { opacity: 1; transform: translate(-50%, -40px); }
+            100% { opacity: 0; transform: translate(-50%, -60px); }
+        }
+
+        /* --- Navigation --- */
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; width: 100%;
+            background: var(--card); display: flex; justify-content: space-around;
+            padding: 12px; border-top: 1px solid var(--border); z-index: 100;
+        }
+        .nav-item { font-size: 1.2rem; cursor: pointer; opacity: 0.6; }
+        .nav-item.active { opacity: 1; color: var(--accent); }
+
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="overlay" id="overlay"></div>
+    
+    <div class="sidebar" id="sidebar">
+        <div class="profile">
+            <div class="avatar">👤</div>
+            <h3 id="userName" contenteditable="true">Игрок</h3>
+        </div>
+        <div class="stats-box">
+            <div>Задач выполнено: <b id="totalDone">0</b></div>
+            <div>Эффективность: <b id="efficiency">0%</b></div>
+        </div>
+        <button class="btn" style="width: 100%; margin-bottom: 10px;" onclick="toggleTheme()">Сменить тему</button>
+        <button class="btn btn-ghost" style="width: 100%;" onclick="resetProgress()">Сброс прогресса</button>
+        <button id="installBtn" class="btn" style="width: 100%; margin-top: 10px; display: none;">Установить PWA</button>
+    </div>
+
+    <header>
+        <button class="menu-btn" onclick="toggleSidebar()">☰</button>
+        <div class="title">LIFERPG</div>
+        <div style="width: 40px;"></div> </header>
+
+    <div class="rpg-grid" id="rpgGrid">
+        </div>
+
+    <main class="main-content" id="view-tasks">
+        <div class="add-task">
+            <input type="text" id="taskInput" placeholder="Новое приключение...">
+            <select id="tagSelect">
+                <option value="работа">💼</option>
+                <option value="спорт">💪</option>
+                <option value="учёба">🧠</option>
+                <option value="дом">🏠</option>
+                <option value="творчество">🎨</option>
+            </select>
+            <button class="btn" onclick="addTask()">+</button>
+        </div>
+        <div id="taskList"></div>
+    </main>
+
+    <main class="main-content hidden" id="view-stats">
+        <h2>История прокачки</h2>
+        <div id="historyList"></div>
+    </main>
+
+    <div class="bottom-nav">
+        <div class="nav-item active" onclick="switchView('tasks', this)">📋</div>
+        <div class="nav-item" onclick="switchView('stats', this)">📊</div>
+    </div>
+</div>
+
+<script>
+    // --- Состояние приложения ---
+    let state = JSON.parse(localStorage.getItem('lifeRpgState')) || {
+        tasks: [],
+        history: [],
+        stats: {
+            "Сила": { lv: 1, xp: 0, icon: "💪", keywords: ["бег", "зал", "пробежка", "тренировка", "отжимания"] },
+            "Интеллект": { lv: 1, xp: 0, icon: "🧠", keywords: ["книга", "код", "урок", "алгоритм", "прочитать"] },
+            "Харизма": { lv: 1, xp: 0, icon: "🗣️", keywords: ["встреча", "звонок", "договориться", "выступление"] },
+            "Мудрость": { lv: 1, xp: 0, icon: "🧘", keywords: ["медитация", "план", "анализ", "сон"] },
+            "Дисциплина": { lv: 1, xp: 0, icon: "⚡", keywords: ["уборка", "вовремя", "отказ", "режим"] },
+            "Креативность": { lv: 1, xp: 0, icon: "🎨", keywords: ["рисовать", "дизайн", "текст", "создать"] }
+        },
+        theme: 'light',
+        user: 'Игрок',
+        totalTasksEver: 0
+    };
+
+    const tagToStat = {
+        "спорт": "Сила",
+        "учёба": "Интеллект",
+        "работа": "Дисциплина",
+        "дом": "Мудрость",
+        "творчество": "Креативность"
+    };
+
+    // --- Инициализация ---
+    function init() {
+        document.documentElement.setAttribute('data-theme', state.theme);
+        document.getElementById('userName').innerText = state.user;
+        renderStats();
+        renderTasks();
+        updateDashboard();
+        registerSW();
+    }
+
+    function save() {
+        localStorage.setItem('lifeRpgState', JSON.stringify(state));
+    }
+
+    // --- UI Функции ---
+    function toggleSidebar() {
+        document.getElementById('sidebar').classList.toggle('active');
+        document.getElementById('overlay').classList.toggle('active');
+    }
+
+    document.getElementById('overlay').onclick = toggleSidebar;
+
+    function toggleTheme() {
+        state.theme = state.theme === 'light' ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', state.theme);
+        save();
+    }
+
+    function switchView(view, el) {
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        el.classList.add('active');
+        document.getElementById('view-tasks').classList.toggle('hidden', view !== 'tasks');
+        document.getElementById('view-stats').classList.toggle('hidden', view !== 'stats');
+        if(view === 'stats') renderHistory();
+    }
+
+    // --- RPG Логика ---
+    function renderStats() {
+        const grid = document.getElementById('rpgGrid');
+        grid.innerHTML = '';
+        for (const [name, data] of Object.entries(state.stats)) {
+            const percent = (data.xp / 1000) * 100;
+            grid.innerHTML += `
+                <div class="stat-card">
+                    <div style="font-size: 1.2rem">${data.icon}</div>
+                    <div style="font-size: 0.8rem; font-weight: bold">${name}</div>
+                    <div style="font-size: 0.7rem">Ур. ${data.lv}</div>
+                    <div class="bar-container"><div class="bar-fill" style="width: ${percent}%"></div></div>
+                </div>
+            `;
+        }
+    }
+
+    function addTask() {
+        const input = document.getElementById('taskInput');
+        if (!input.value.trim()) return;
+        
+        const newTask = {
+            id: Date.now(),
+            text: input.value,
+            tag: document.getElementById('tagSelect').value,
+            done: false
+        };
+        
+        state.tasks.push(newTask);
+        input.value = '';
+        save();
+        renderTasks();
+    }
+
+    function deleteTask(id) {
+        state.tasks = state.tasks.filter(t => t.id !== id);
+        save();
+        renderTasks();
+    }
+
+    function completeTask(id) {
+        const taskIndex = state.tasks.findIndex(t => t.id === id);
+        const task = state.tasks[taskIndex];
+        
+        // Анимация удаления
+        const el = document.querySelector(`[data-id="${id}"]`);
+        el.classList.add('removing');
+
+        setTimeout(() => {
+            processXp(task);
+            state.history.unshift({...task, date: new Date().toLocaleDateString()});
+            state.tasks.splice(taskIndex, 1);
+            state.totalTasksEver++;
+            save();
+            renderTasks();
+            renderStats();
+            updateDashboard();
+        }, 500);
+    }
+
+    function processXp(task) {
+        let targetStat = tagToStat[task.tag] || "Дисциплина";
+        const textLower = task.text.toLowerCase();
+        
+        // Поиск по ключевым словам
+        for (const [statName, data] of Object.entries(state.stats)) {
+            if (data.keywords.some(k => textLower.includes(k))) {
+                targetStat = statName;
+                break;
+            }
+        }
+
+        let xpGain = 25 + Math.floor(Math.random() * 20);
+        let isCrit = Math.random() < 0.2;
+        if (isCrit) xpGain *= 2;
+
+        const stat = state.stats[targetStat];
+        stat.xp += xpGain;
+
+        showFloatNote(`+${xpGain} ${targetStat}${isCrit ? ' КРИТ!' : ''}`);
+
+        if (stat.xp >= 1000) {
+            stat.lv++;
+            stat.xp -= 1000;
+            alert(`🎉 УРОВЕНЬ ПОВЫШЕН! ${targetStat} теперь ${stat.lv} уровня!`);
+        }
+    }
+
+    function showFloatNote(text) {
+        const div = document.createElement('div');
+        div.className = 'float-note';
+        div.innerText = text;
+        document.body.appendChild(div);
+        setTimeout(() => div.remove(), 2000);
+    }
+
+    function renderTasks() {
+        const list = document.getElementById('taskList');
+        list.innerHTML = state.tasks.length === 0 ? '<p style="text-align:center; opacity: 0.5">Задач пока нет. Время для подвигов!</p>' : '';
+        state.tasks.forEach(t => {
+            list.innerHTML += `
+                <div class="task-item" data-id="${t.id}">
+                    <input type="checkbox" onchange="completeTask(${t.id})">
+                    <div style="flex-grow: 1">
+                        <div>${t.text}</div>
+                        <span class="tag-pill">${t.tag}</span>
+                    </div>
+                    <button style="background:none; border:none; cursor:pointer;" onclick="deleteTask(${t.id})">🗑️</button>
+                </div>
+            `;
+        });
+    }
+
+    function renderHistory() {
+        const hist = document.getElementById('historyList');
+        hist.innerHTML = state.history.slice(0, 20).map(h => `
+            <div style="padding: 10px; border-bottom: 1px solid var(--border); font-size: 0.9rem">
+                <b>${h.date}</b>: ${h.text} (${h.tag})
+            </div>
+        `).join('') || 'История пуста';
+    }
+
+    function updateDashboard() {
+        document.getElementById('totalDone').innerText = state.totalTasksEver;
+        const eff = state.totalTasksEver === 0 ? 0 : Math.min(100, state.totalTasksEver * 2);
+        document.getElementById('efficiency').innerText = eff + '%';
+    }
+
+    function resetProgress() {
+        if(confirm("Сбросить весь прогресс и уровни?")) {
+            localStorage.clear();
+            location.reload();
+        }
+    }
+
+    // --- PWA Service Worker & Install ---
+    function registerSW() {
+        if ('serviceWorker' in navigator) {
+            const swCode = `
+                const CACHE_NAME = 'liferpg-v1';
+                const assets = [location.href, './'];
+                self.addEventListener('install', e => {
+                    e.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(assets)));
+                });
+                self.addEventListener('fetch', e => {
+                    e.respondWith(caches.match(e.request).then(res => res || fetch(e.request)));
+                });
+            `;
+            const blob = new Blob([swCode], { type: 'text/javascript' });
+            navigator.serviceWorker.register(URL.createObjectURL(blob));
+        }
+    }
+
+    // Динамический манифест
+    const manifest = {
+        name: "LifeRPG Productivity",
+        short_name: "LifeRPG",
+        start_url: ".",
+        display: "standalone",
+        background_color: "#121212",
+        theme_color: "#bb86fc",
+        icons: [{ src: "https://cdn-icons-png.flaticon.com/512/5361/5361001.png", sizes: "512x512", type: "image/png" }]
+    };
+    const manifestStr = JSON.stringify(manifest);
+    const blob = new Blob([manifestStr], {type: 'application/json'});
+    const manifestURL = URL.createObjectURL(blob);
+    const link = document.createElement('link');
+    link.rel = 'manifest';
+    link.href = manifestURL;
+    document.head.appendChild(link);
+
+    // Логика установки
+    let deferredPrompt;
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        document.getElementById('installBtn').style.display = 'block';
+    });
+
+    document.getElementById('installBtn').addEventListener('click', async () => {
+        if (deferredPrompt) {
+            deferredPrompt.prompt();
+            const { outcome } = await deferredPrompt.userChoice;
+            if (outcome === 'accepted') {
+                document.getElementById('installBtn').style.display = 'none';
+            }
+            deferredPrompt = null;
+        }
+    });
+
+    window.onload = init;
+</script>
+
+</body>
+</html>
